@@ -150,6 +150,12 @@ export function isProviderId(x: unknown): x is ProviderId {
 }
 
 /** One of a provider's string settings. */
+/** Where titles and background passes run for a default provider: Claude,
+ *  except for opencode, which keeps local setups local. */
+export function utilityProviderFor(defaultProvider: ProviderId): ProviderId {
+  return defaultProvider === "opencode" ? "opencode" : "claude";
+}
+
 export function providerStr(
   s: MVASettings,
   id: ProviderId,

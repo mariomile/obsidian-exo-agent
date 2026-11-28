@@ -18,6 +18,15 @@ export function describeCliFailure(
     return { message: `The ${who.name} CLI isn't logged in, or its login expired. Run \`${who.login}\` in a terminal, then retry.` };
   }
 
+  // opencode 1.x rejects the config Exo injects before the ACP handshake, so
+  // the version check never runs (seen with opencode 1.19.6 from npm).
+  if (who.localModels && /configuration is invalid at opencode_config_content/.test(m)) {
+    return {
+      message: `This ${who.name} version is too old for Exo.`,
+      hint: "Exo needs opencode 2.0 or newer. Run `opencode upgrade`, then retry.",
+    };
+  }
+
   // A provider that runs local models (opencode) found no model to run: nothing
   // configured, or the configured local server's model is gone.
   if (who.localModels && /providermodelnotfound|model not found|no providers? (configured|available)|no default model/.test(m)) {

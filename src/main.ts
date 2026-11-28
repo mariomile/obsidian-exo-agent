@@ -66,7 +66,7 @@ import { WorkflowSignalStore } from "./obsidian/workflow-signal-store";
 import { registerCollaboCommands } from "./obsidian/collabo-commands";
 import { McpBridgeHost } from "./obsidian/mcp-bridge-host";
 import { runTransient } from "./providers/transient";
-import { PROFILES, PROVIDER_IDS } from "./providers/profiles";
+import { PROFILES, PROVIDER_IDS, utilityProviderFor } from "./providers/profiles";
 import { AgentStore, createAgentStore, readAgentBrainBody } from "./obsidian/agent-store";
 import type { AgentDef } from "./core/agents";
 import { AgentTriggerDriver, makeNoteReader, todayDailyNotePath } from "./obsidian/agent-triggers";
@@ -1135,7 +1135,7 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
    *  onto the Codex chat model and plan. opencode users stay on opencode, so
    *  local models never send their notes to a cloud CLI. */
   private utilityProvider(): ProviderId {
-    return this.settings.provider === "opencode" ? "opencode" : "claude";
+    return utilityProviderFor(this.settings.provider);
   }
 
   /**
