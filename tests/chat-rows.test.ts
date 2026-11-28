@@ -12,6 +12,10 @@ import {
 } from "../src/core/chat-rows";
 
 describe("modelLabel", () => {
+  it("drops the serving provider only for opencode ids", () => {
+    expect(modelLabel("opencode", "ollama/qwen3-coder")).toBe("qwen3-coder");
+    expect(modelLabel("claude", "anthropic/claude-opus-5")).not.toBe("claude-opus-5");
+  });
   it("drops a provider prefix the id repeats", () => {
     expect(modelLabel("Claude", "claude-opus-5")).toBe("Opus 5");
   });

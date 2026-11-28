@@ -294,8 +294,9 @@ export function modelLabel(provider: string, model: string): string {
   // opencode ids are `<provider>/<model>` (`ollama/qwen3-coder`): the model
   // half is the name; the serving provider is noise in a narrow row. Its own
   // spelling stays, since local model ids carry meaningful case and dots.
+  // Only opencode: a Claude or Codex custom id with a slash keeps its label.
   const slash = raw.indexOf("/");
-  if (slash > 0) return raw.slice(slash + 1);
+  if (provider.trim().toLowerCase() === "opencode" && slash > 0) return raw.slice(slash + 1);
   const prefix = `${provider.trim().toLowerCase()}-`;
   const body = raw.toLowerCase().startsWith(prefix) ? raw.slice(prefix.length) : raw;
   const parts = body.split("-").filter(Boolean);
