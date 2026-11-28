@@ -66,7 +66,7 @@ import { WorkflowSignalStore } from "./obsidian/workflow-signal-store";
 import { registerCollaboCommands } from "./obsidian/collabo-commands";
 import { McpBridgeHost } from "./obsidian/mcp-bridge-host";
 import { runTransient } from "./providers/transient";
-import { PROFILES, PROVIDER_IDS } from "./providers/profiles";
+import { PROFILES, PROVIDER_IDS, utilityProviderFor } from "./providers/profiles";
 import { AgentStore, createAgentStore, readAgentBrainBody } from "./obsidian/agent-store";
 import type { AgentDef } from "./core/agents";
 import { AgentTriggerDriver, makeNoteReader, todayDailyNotePath } from "./obsidian/agent-triggers";
@@ -1035,10 +1035,10 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     convoBridge.chatView(this.app)?.setCurrentSelection(text, sourcePath);
   }
 
-  /** Generate a concise 3-6 word chat title with Haiku. ALWAYS runs on the Claude
-   *  CLI (its own model), regardless of the conversation's provider — a cheap,
+  /** Generate a concise 3-6 word chat title on the DEFAULT provider (Haiku on
+   *  Claude; see `utility.title` in providers/profiles.ts) — a cheap,
    *  latency-sensitive one-liner. Transient, tool-less session (same shape as
-   *  `oneShot`). Never throws: if the Claude CLI can't be resolved or the call
+   *  `oneShot`). Never throws: if the CLI can't be resolved or the call
    *  errors/aborts/times out it resolves to "" and the caller keeps the truncated
    *  placeholder. An internal 90s timeout (plus the caller's `signal`) guarantees
    *  a hung call can't leak.
@@ -1092,12 +1092,13 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     let resultTitle = "";
     let errDetail = "";
     try {
+      // Haiku on Claude; an opencode user runs it locally (utilityProvider).
+      const provider = this.utilityProvider();
       const out = await runTransient({
-        provider: "claude",
+        provider,
         settings: this.settings,
         cwd: this.vaultPath(),
-        model: "claude-haiku-5-5", // product default — cheap/fast one-liner
-        effort: "low", // Haiku 5.5 thinks by default; a title doesn't need it
+        ...PROFILES[provider].utility.title(this.settings),
         prompt: buildTitlePrompt(input),
         signal: ctrl.signal,
         tag: "title",
@@ -1129,8 +1130,16 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     }
   }
 
+  /** Where titles and background passes run. Claude for Claude and Codex
+   *  users, as before opencode existed: a Codex default must not move them
+   *  onto the Codex chat model and plan. opencode users stay on opencode, so
+   *  local models never send their notes to a cloud CLI. */
+  private utilityProvider(): ProviderId {
+    return utilityProviderFor(this.settings.provider);
+  }
+
   /**
-   * Run a prompt on a cheap, transient, tool-less Claude CLI session (same
+   * Run a prompt on a cheap, transient, tool-less session of the default provider (same
    * lifecycle shape as {@link generateTitle}). The reusable chassis behind every
    * background utility pass: memory harvest, turn suggestions, playbook
    * distillation. Returns the raw model text, or "" on any failure: never throws,
@@ -1156,7 +1165,10 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     // init + the API round trip. A 15s default could never succeed, so every
     // call site already overrode it; the default was a trap for the next one.
     const { signal, timeoutMs = 90_000, onUsage } = opts;
-    const model = opts.model || this.settings.backgroundModel || "claude-sonnet-5-5";
+    // Runs on utilityProvider(); `opts.model` is honoured on Claude only
+    // (callers pass Claude ids), elsewhere the pass uses the chat model.
+    const provider = this.utilityProvider();
+    const model = PROFILES[provider].utility.pass(this.settings, opts.model);
     const ctrl = new AbortController();
     const onAbort = () => ctrl.abort();
     if (signal.aborted) ctrl.abort();
@@ -1164,7 +1176,7 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       return await runTransient({
-        provider: "claude",
+        provider,
         settings: this.settings,
         cwd: this.vaultPath(),
         model,
@@ -1223,7 +1235,7 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     // seeding is one-shot and high-stakes, so it uses the frontier model.
     const raw = await this.runUtilityPass(buildSeedPrompt(sources), {
       signal: ctrl.signal,
-      model: this.settings.claudeModel,
+      model: defaultModel(this.settings, this.utilityProvider()),
       timeoutMs: 120_000,
     });
     const blocks = parseSeedBlocks(raw);

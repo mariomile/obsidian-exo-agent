@@ -118,3 +118,11 @@ describe("isCliAuthFailure", () => {
     expect(isCliAuthFailure("process exited with code 1")).toBe(false);
   });
 });
+
+describe("describeCliFailure: opencode too old for the injected config", () => {
+  it("maps opencode 1.x's config rejection to the upgrade hint", () => {
+    const raw = "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at OPENCODE_CONFIG_CONTENT";
+    const r = describeCliFailure(raw, { name: "opencode", login: "opencode auth login", localModels: true });
+    expect(r?.hint).toContain("opencode upgrade");
+  });
+});
