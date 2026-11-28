@@ -1092,9 +1092,8 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     let resultTitle = "";
     let errDetail = "";
     try {
-      // The default provider's title model (providers/profiles.ts): Haiku on
-      // Claude, the chat model elsewhere — an opencode-only user needs no Claude.
-      const provider = this.settings.provider;
+      // Haiku on Claude; an opencode user runs it locally (utilityProvider).
+      const provider = this.utilityProvider();
       const out = await runTransient({
         provider,
         settings: this.settings,
@@ -1131,6 +1130,14 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     }
   }
 
+  /** Where titles and background passes run. Claude for Claude and Codex
+   *  users, as before opencode existed: a Codex default must not move them
+   *  onto the Codex chat model and plan. opencode users stay on opencode, so
+   *  local models never send their notes to a cloud CLI. */
+  private utilityProvider(): ProviderId {
+    return this.settings.provider === "opencode" ? "opencode" : "claude";
+  }
+
   /**
    * Run a prompt on a cheap, transient, tool-less session of the default provider (same
    * lifecycle shape as {@link generateTitle}). The reusable chassis behind every
@@ -1158,9 +1165,9 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     // init + the API round trip. A 15s default could never succeed, so every
     // call site already overrode it; the default was a trap for the next one.
     const { signal, timeoutMs = 90_000, onUsage } = opts;
-    // Runs on the default provider; `opts.model` is honoured on Claude only
+    // Runs on utilityProvider(); `opts.model` is honoured on Claude only
     // (callers pass Claude ids), elsewhere the pass uses the chat model.
-    const provider = this.settings.provider;
+    const provider = this.utilityProvider();
     const model = PROFILES[provider].utility.pass(this.settings, opts.model);
     const ctrl = new AbortController();
     const onAbort = () => ctrl.abort();
@@ -1228,7 +1235,7 @@ export default class ExoPlugin extends Plugin implements ExoToolHost {
     // seeding is one-shot and high-stakes, so it uses the frontier model.
     const raw = await this.runUtilityPass(buildSeedPrompt(sources), {
       signal: ctrl.signal,
-      model: defaultModel(this.settings, this.settings.provider),
+      model: defaultModel(this.settings, this.utilityProvider()),
       timeoutMs: 120_000,
     });
     const blocks = parseSeedBlocks(raw);

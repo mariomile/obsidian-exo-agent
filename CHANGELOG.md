@@ -4,10 +4,7 @@
 
 ### Changed
 
-- **Breaking:** AI chat titles, automatic memory, turn suggestions, playbook distillation and agent-folder seeding now run on your **default provider** rather than always on Claude.
-  - Claude users: nothing changes (titles still use Haiku, background passes the *Background AI model*).
-  - Codex users: these now run on your default Codex model and count against your Codex plan.
-  - If you want them on Claude, set the default provider to Claude in Settings → General.
+- AI chat titles, automatic memory, turn suggestions, playbook distillation and agent-folder seeding run on opencode when opencode is your default provider, so a local-model setup never calls a cloud CLI. Claude and Codex users: nothing changes, these still run on Claude.
 - The Obsidian tools bridge script in the plugin folder is now `exo-mcp-bridge.mjs`. The old `codex-bridge.mjs` is deleted on first use.
 - Settings → General shows one block of rows per provider (default model, binary path, custom models).
 
